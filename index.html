@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b0d14">
+<title>Clip Studio</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0b0d14;color:#f8fafc;font-family:Arial,sans-serif}
+main{max-width:680px;margin:auto;padding:24px 16px 40px}
+header{text-align:center;padding:26px 0 30px}
+h1{font-size:34px;letter-spacing:2px;margin:0}
+header p{color:#9298aa;font-size:12px;letter-spacing:2px}
+.modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.mode{background:#171b29;border:1px solid #30364a;border-radius:15px;padding:18px 5px;color:white;font-size:14px;cursor:pointer}
+.mode.active{border:2px solid #9b7bff;background:#25203a}
+.mode span{display:block;font-size:26px;margin-bottom:9px}
+.panel{margin-top:20px;background:#171b29;border:1px solid #30364a;border-radius:18px;padding:20px}
+h2{font-size:20px;margin:0 0 8px}
+p{color:#a7adbd;font-size:14px;line-height:1.5}
+.upload{display:block;width:100%;padding:20px 14px;border:1px dashed #77718e;border-radius:12px;text-align:center;margin:18px 0;color:#c4b5fd}
+input[type=file]{display:block;width:100%;margin-top:12px;color:#bbb}
+.settings{display:grid;gap:14px;margin:16px 0}
+label.field{display:grid;gap:7px;color:#d8dbea;font-size:13px}
+select{width:100%;padding:12px;background:#0f1320;color:#fff;border:1px solid #3a4054;border-radius:9px}
+.action{background:#8b5cf6;color:white;border:0;border-radius:10px;padding:14px;width:100%;font-weight:bold;font-size:15px;cursor:pointer}
+#status{margin-top:14px;color:#c4b5fd;font-size:13px;line-height:1.5}
+.note{font-size:12px;color:#8991a5;margin-top:16px}
+footer{text-align:center;color:#70778b;font-size:12px;margin:26px 0}
+</style>
+</head>
+<body>
+<main>
+<header>
+<h1>CLIP STUDIO</h1>
+<p>CREATE · EDIT · DOWNLOAD</p>
+</header>
+<div class="modes">
+<button class="mode active" data-mode="clipping" type="button"><span>✂️</span>Clipping</button>
+<button class="mode" data-mode="trailer" type="button"><span>🎬</span>Trailer</button>
+<button class="mode" data-mode="gif" type="button"><span>🎞️</span>GIF</button>
+</div>
+<section class="panel">
+<h2 id="heading">AI Video Clipping</h2>
+<p id="description">Choose a video and prepare to create separate clips.</p>
+<label class="upload">📁 Choose your video
+<input id="video" type="file" accept="video/*">
+</label>
+<div class="settings" id="settings">
+<label class="field">Number of clips
+<select id="count"><option>3</option><option>5</option><option>10</option><option>20</option></select>
+</label>
+<label class="field">Captions
+<select id="captions"><option>Yes</option><option>No</option></select>
+</label>
+</div>
+<button class="action" id="start" type="button">Continue</button>
+<div id="status">This is the interface preview. Video processing will be added next.</div>
+<p class="note">Your selected video is not uploaded to Clip Studio in this preview.</p>
+</section>
+<footer>Clip Studio · No customer account required</footer>
+</main>
+<script>
+let mode="clipping";
+const details={
+clipping:{title:"AI Video Clipping",desc:"Choose how many separate clips you want.",fields:[
+["Number of clips","count",["3","5","10","20"]],["Captions","captions",["Yes","No"]]]},
+trailer:{title:"AI Trailer Maker",desc:"Create one complete trailer from your video.",fields:[
+["Number of scenes","count",["3","5","10","15"]],["Trailer duration (seconds)","duration",["15","30","60","90"]],["Scene selection","selection",["AI story","Viral moments","Manual selection"]],["Captions","captions",["Yes","No"]],["Video format","format",["9:16","16:9","1:1"]],["Music","music",["Spicy & Naughty","Attitude & Swag","Fun & Mischievous","Trending Beats","Original Audio Only"]]]},
+gif:{title:"Video to GIF",desc:"Prepare a short looping GIF from a video.",fields:[
+["GIF duration (seconds)","duration",["3","5","10"]]]}
+};
+function renderSettings(){
+const d=details[mode];
+document.getElementById("heading").textContent=d.title;
+document.getElementById("description").textContent=d.desc;
+document.getElementById("settings").innerHTML=d.fields.map(([label,id,values])=>
+`<label class="field">${label}<select id="${id}">${values.map(v=>`<option>${v}</option>`).join("")}</select></label>`
+).join("");
+}
+document.querySelectorAll(".mode").forEach(b=>b.addEventListener("click",()=>{
+mode=b.dataset.mode;
+document.querySelectorAll(".mode").forEach(x=>x.classList.toggle("active",x===b));
+renderSettings();
+document.getElementById("status").textContent="Choose a video to continue. Processing will be added in the next stage.";
+}));
+document.getElementById("start").addEventListener("click",()=>{
+const file=document.getElementById("video").files[0];
+document.getElementById("status").textContent=file
+?`Selected: ${file.name}. This preview does not process or upload the video yet.`
+:"Please choose a video first.";
+});
+</script>
+</body>
+</html>
