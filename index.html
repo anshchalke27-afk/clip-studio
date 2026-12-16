@@ -6,152 +6,127 @@
 <meta name="theme-color" content="#0b0d14">
 <title>Clip Studio</title>
 <style>
-*{box-sizing:border-box}
-body{margin:0;background:#0b0d14;color:#f8fafc;font-family:Arial,sans-serif}
-main{max-width:680px;margin:auto;padding:24px 16px 40px}
-header{text-align:center;padding:26px 0 30px}
-h1{font-size:34px;letter-spacing:2px;margin:0}
-header p{color:#9298aa;font-size:12px;letter-spacing:2px}
-.modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
-.mode{background:#171b29;border:1px solid #30364a;border-radius:15px;padding:18px 5px;color:white;font-size:14px;cursor:pointer}
-.mode.active{border:2px solid #9b7bff;background:#25203a}
-.mode span{display:block;font-size:26px;margin-bottom:9px}
-.panel{margin-top:20px;background:#171b29;border:1px solid #30364a;border-radius:18px;padding:20px}
-h2{font-size:20px;margin:0 0 8px}
-p{color:#a7adbd;font-size:14px;line-height:1.5}
-.url-label{display:block;color:#d8dbea;font-size:13px;margin:18px 0 8px}
-.url-input{width:100%;padding:14px;background:#0f1320;color:#fff;border:1px solid #3a4054;border-radius:10px;font-size:14px;outline:none}
-.url-input:focus{border-color:#9b7bff}
-.url-input::placeholder{color:#788096}
-.settings{display:grid;gap:14px;margin:16px 0}
-label.field{display:grid;gap:7px;color:#d8dbea;font-size:13px}
-select{width:100%;padding:12px;background:#0f1320;color:#fff;border:1px solid #3a4054;border-radius:9px}
-.action{background:#8b5cf6;color:white;border:0;border-radius:10px;padding:14px;width:100%;font-weight:bold;font-size:15px;cursor:pointer}
-.action:disabled{opacity:.65;cursor:wait}
-#status{margin-top:12px;color:#c4b5fd;font-size:13px;line-height:1.5;min-height:20px}
-.loading{display:none;align-items:center;gap:9px;margin-top:12px;color:#c4b5fd;font-size:13px}
-.spinner{width:16px;height:16px;border:2px solid #514477;border-top-color:#c4b5fd;border-radius:50%;animation:spin .8s linear infinite;flex:none}
-@keyframes spin{to{transform:rotate(360deg)}}
-.note{font-size:12px;color:#8991a5;margin-top:16px}
-footer{text-align:center;color:#70778b;font-size:12px;margin:26px 0}
+*{box-sizing:border-box}body{margin:0;background:#0b0d14;color:#f8fafc;font-family:Arial,sans-serif}main{max-width:720px;margin:auto;padding:22px 16px 42px}
+header{text-align:center;padding:22px 0 26px}h1{font-size:34px;letter-spacing:2px;margin:0}header p{color:#9298aa;font-size:12px;letter-spacing:2px}
+.modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.mode{background:#171b29;border:1px solid #30364a;border-radius:15px;padding:16px 5px;color:white;font-size:14px;cursor:pointer}.mode.active{border:2px solid #9b7bff;background:#25203a}.mode span{display:block;font-size:25px;margin-bottom:8px}
+.panel{margin-top:18px;background:#171b29;border:1px solid #30364a;border-radius:18px;padding:20px}h2{font-size:20px;margin:0 0 8px}p{color:#a7adbd;font-size:14px;line-height:1.5}
+.tabs{display:flex;gap:8px;margin:18px 0 10px}.tab{flex:1;padding:11px;border:1px solid #3a4054;border-radius:9px;background:#0f1320;color:#d8dbea;cursor:pointer}.tab.active{border-color:#9b7bff;color:#fff;background:#25203a}
+.field{display:grid;gap:7px;color:#d8dbea;font-size:13px;margin:14px 0}.url-input,select,input[type=file]{width:100%;padding:13px;background:#0f1320;color:#fff;border:1px solid #3a4054;border-radius:10px;font-size:14px}.url-input:focus,select:focus{outline:1px solid #9b7bff}
+.settings{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}.action{background:#8b5cf6;color:white;border:0;border-radius:10px;padding:14px;width:100%;font-weight:bold;font-size:15px;cursor:pointer;margin-top:10px}.action:disabled{opacity:.55;cursor:wait}
+#status{margin-top:13px;color:#c4b5fd;font-size:13px;line-height:1.5;min-height:20px}.progress{height:7px;background:#0c1020;border-radius:9px;overflow:hidden;margin-top:10px;display:none}.bar{height:100%;width:0;background:#9b7bff;transition:width .2s}
+.output{margin-top:15px;display:grid;gap:9px}.download{display:block;padding:12px;background:#242039;border:1px solid #514477;border-radius:9px;color:#e9ddff;text-decoration:none;font-size:13px}.note{font-size:12px;color:#8991a5;margin-top:16px}.hidden{display:none!important}.small{font-size:12px;color:#8e96aa}footer{text-align:center;color:#70778b;font-size:12px;margin:24px 0}
+@media(max-width:520px){.settings{grid-template-columns:1fr}.panel{padding:16px}}
 </style>
 </head>
-<body>
-<main>
-<header>
-<h1>CLIP STUDIO</h1>
-<p>CREATE · EDIT · DOWNLOAD</p>
-</header>
-
+<body><main>
+<header><h1>CLIP STUDIO</h1><p>CREATE · EDIT · DOWNLOAD</p></header>
 <div class="modes">
 <button class="mode active" data-mode="clipping" type="button"><span>✂️</span>Clipping</button>
 <button class="mode" data-mode="trailer" type="button"><span>🎬</span>Trailer</button>
 <button class="mode" data-mode="gif" type="button"><span>🎞️</span>GIF</button>
 </div>
-
 <section class="panel">
-<h2 id="heading">AI Video Clipping</h2>
-<p id="description">Paste a video link to prepare separate clips.</p>
-
-<label class="url-label" for="videoUrl">Paste Video URL</label>
-<input class="url-input" id="videoUrl" type="url" inputmode="url"
-       placeholder="https://example.com/video" autocomplete="off"
-       autocapitalize="off" spellcheck="false">
-
+<h2 id="heading">AI Video Clipping</h2><p id="description">Create separate short clips from your video.</p>
+<div class="tabs"><button class="tab active" data-source="file" type="button">Upload video</button><button class="tab" data-source="url" type="button">Video URL</button></div>
+<div id="fileSource"><label class="field">Choose a video file<input id="videoFile" type="file" accept="video/*"></label></div>
+<div id="urlSource" class="hidden"><label class="field">Paste a direct video URL<input class="url-input" id="videoUrl" type="url" inputmode="url" placeholder="https://example.com/video.mp4" autocomplete="off"></label><p class="small">Only direct video files that allow browser access (CORS) can be imported. Social platform page links usually cannot be processed here.</p></div>
 <div class="settings" id="settings">
-<label class="field">Number of clips
-<select id="count"><option>3</option><option>5</option><option>10</option><option>20</option></select>
-</label>
-<label class="field">Captions
-<select id="captions"><option>Yes</option><option>No</option></select>
-</label>
+<label class="field">Number of clips<select id="count"><option>3</option><option>5</option><option>10</option><option>20</option></select></label>
+<label class="field">Clip length<select id="clipLength"><option value="15">15 seconds</option><option value="20" selected>20 seconds</option><option value="30">30 seconds</option><option value="45">45 seconds</option></select></label>
 </div>
-
-<button class="action" id="start" type="button">Continue</button>
-<div class="loading" id="loading" aria-live="polite">
-  <span class="spinner" aria-hidden="true"></span>
-  <span id="loadingText">Checking video link...</span>
-</div>
-<div id="status" role="status">Paste a video URL to continue.</div>
-<p class="note">Use only video links you own or have permission to process. Links that cannot be accessed by Clip Studio may not work.</p>
-</section>
-
-<footer>Clip Studio · No customer account required</footer>
+<button class="action" id="start" type="button">Create clips</button>
+<div class="progress" id="progress"><div class="bar" id="bar"></div></div>
+<div id="status" role="status" aria-live="polite">Your video stays in this browser; it is not uploaded to a Clip Studio account.</div>
+<div class="output" id="output"></div>
+<p class="note">Processing runs on your device using FFmpeg.wasm. Use videos you own or have permission to edit. Large files may be slow or exceed your phone's available memory. Closing this page clears the temporary working files.</p>
+</section><footer>Clip Studio · No customer account required</footer>
 </main>
+<script type="module">
+import { FFmpeg } from 'https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/dist/esm/index.js';
+import { toBlobURL } from 'https://cdn.jsdelivr.net/npm/@ffmpeg/util@0.12.1/dist/esm/index.js';
 
-<script>
-let mode="clipping";
-const details={
-  clipping:{title:"AI Video Clipping",desc:"Paste a video link to prepare separate clips.",fields:[
-    ["Number of clips","count",["3","5","10","20"]],
-    ["Captions","captions",["Yes","No"]]
-  ]},
-  trailer:{title:"AI Trailer Maker",desc:"Create one complete trailer from a video link.",fields:[
-    ["Number of scenes","count",["3","5","10","15"]],
-    ["Trailer duration (seconds)","duration",["15","30","60","90"]],
-    ["Scene selection","selection",["AI story","Viral moments","Manual selection"]],
-    ["Captions","captions",["Yes","No"]],
-    ["Video format","format",["9:16","16:9","1:1"]],
-    ["Music","music",["Spicy & Naughty","Attitude & Swag","Fun & Mischievous","Trending Beats","Original Audio Only"]]
-  ]},
-  gif:{title:"Video to GIF",desc:"Prepare a short looping GIF from a video link.",fields:[
-    ["GIF duration (seconds)","duration",["3","5","10"]]
-  ]}
+const $=id=>document.getElementById(id);
+let mode='clipping',source='file',ffmpeg=null,loaded=false,working=false;
+const settings={
+ clipping:{title:'Video Clipping',desc:'Create separate short clips from evenly spaced moments.',fields:[['Number of clips','count',['3','5','10','20']],['Clip length','clipLength',[['15','15 seconds'],['20','20 seconds'],['30','30 seconds'],['45','45 seconds']]]]},
+ trailer:{title:'Trailer Maker',desc:'Combine selected moments into one short trailer.',fields:[['Number of scenes','count',['3','5','10']],['Trailer duration','duration',[['15','15 seconds'],['30','30 seconds'],['60','60 seconds']]],['Video format','format',['9:16','16:9','1:1']],['Music','music',['Original audio','Spicy & Naughty (not included)','Attitude & Swag (not included)','Fun & Mischievous (not included)']]]},
+ gif:{title:'Video to GIF',desc:'Convert a short section of your video into a looping GIF.',fields:[['GIF duration','duration',[['3','3 seconds'],['5','5 seconds'],['10','10 seconds']]]]}
 };
-
 function renderSettings(){
-  const d=details[mode];
-  document.getElementById("heading").textContent=d.title;
-  document.getElementById("description").textContent=d.desc;
-  document.getElementById("settings").innerHTML=d.fields.map(([label,id,values])=>
-    `<label class="field">${label}<select id="${id}">${values.map(v=>`<option>${v}</option>`).join("")}</select></label>`
-  ).join("");
+ const d=settings[mode];$('heading').textContent=d.title;$('description').textContent=d.desc;
+ $('settings').innerHTML=d.fields.map(([label,id,vals])=>'<label class="field">'+label+'<select id="'+id+'">'+vals.map(v=>Array.isArray(v)?'<option value="'+v[0]+'">'+v[1]+'</option>':'<option>'+v+'</option>').join('')+'</select></label>').join('');
+ $('start').textContent=mode==='clipping'?'Create clips':mode==='trailer'?'Create trailer':'Create GIF';$('output').innerHTML='';$('status').textContent='Choose a video to begin.';
 }
-
-function setLoading(on,message){
-  document.getElementById("loading").style.display=on?"flex":"none";
-  document.getElementById("loadingText").textContent=message||"Checking video link...";
-  document.getElementById("start").disabled=on;
+document.querySelectorAll('.mode').forEach(b=>b.addEventListener('click',()=>{if(working)return;mode=b.dataset.mode;document.querySelectorAll('.mode').forEach(x=>x.classList.toggle('active',x===b));renderSettings()}));
+document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{source=b.dataset.source;document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x===b));$('fileSource').classList.toggle('hidden',source!=='file');$('urlSource').classList.toggle('hidden',source!=='url')}));
+function progress(p,msg){$('progress').style.display='block';$('bar').style.width=Math.max(0,Math.min(100,p))+'%';if(msg)$('status').textContent=msg}
+async function getInput(){
+ if(source==='file'){const f=$('videoFile').files[0];if(!f)throw Error('Choose a video file first.');return {data:new Uint8Array(await f.arrayBuffer()),name:f.name||'uploaded-video.mp4'};}
+ const raw=$('videoUrl').value.trim();if(!raw)throw Error('Paste a direct video file URL first.');
+ let u;try{u=new URL(raw)}catch{throw Error('Enter a valid video URL.')}
+ if(!['http:','https:'].includes(u.protocol))throw Error('Only HTTPS or HTTP video URLs are accepted.');
+ progress(3,'Fetching the direct video file from the permitted source…');
+ let res;try{res=await fetch(u.href)}catch{throw Error('This source does not allow browser access (CORS), or it blocks downloads. Please upload the video file instead.')}
+ if(!res.ok)throw Error('The source refused the video request (HTTP '+res.status+'). Upload the file instead.');
+ const type=res.headers.get('content-type')||'';if(type&&!type.startsWith('video/')&&!type.includes('octet-stream'))throw Error('That link did not return a direct video file. Paste a direct video-file URL or upload the video.');
+ const blob=await res.blob();if(!blob.size)throw Error('The video file was empty.');
+ return {data:new Uint8Array(await blob.arrayBuffer()),name:(u.pathname.split('/').pop()||'source-video.mp4').replace(/[^\w.-]/g,'_')};
 }
-
-document.querySelectorAll(".mode").forEach(b=>b.addEventListener("click",()=>{
-  mode=b.dataset.mode;
-  document.querySelectorAll(".mode").forEach(x=>x.classList.toggle("active",x===b));
-  renderSettings();
-  document.getElementById("status").textContent="Paste a video URL to continue.";
-  setLoading(false);
-}));
-
-document.getElementById("start").addEventListener("click",()=>{
-  const field=document.getElementById("videoUrl");
-  const raw=field.value.trim();
-  document.getElementById("status").textContent="";
-  if(!raw){
-    document.getElementById("status").textContent="Please paste a video URL first.";
-    field.focus();
-    return;
+async function engine(){
+ if(loaded)return ffmpeg;
+ $('status').textContent='Loading video engine (first use may take a minute)…';
+ ffmpeg=new FFmpeg();
+ ffmpeg.on('progress',({progress:p})=>{if(working)progress(10+p*82,'Processing video… '+Math.round(p*100)+'%')});
+ const base='https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.6/dist/umd';
+ await ffmpeg.load({coreURL:await toBlobURL(base+'/ffmpeg-core.js','text/javascript'),wasmURL:await toBlobURL(base+'/ffmpeg-core.wasm','application/wasm')});
+ loaded=true;return ffmpeg;
+}
+function safeName(s){return s.replace(/[^a-z0-9_-]/gi,'_').slice(0,50)||'clip'}
+function addDownload(bytes,name,type){const url=URL.createObjectURL(new Blob([bytes],{type}));const a=document.createElement('a');a.className='download';a.href=url;a.download=name;a.textContent='⬇ Download '+name;$('output').appendChild(a)}
+async function run(){
+ if(working)return;working=true;$('start').disabled=true;$('output').innerHTML='';$('bar').style.width='0%';$('progress').style.display='block';
+ let inputName='source.mp4',inputFile='input.mp4';
+ try{
+  const src=await getInput();inputName=safeName(src.name.replace(/\.[^.]+$/,''));inputFile='input'+((src.name.match(/\.[a-z0-9]{2,5}$/i)||[])[0]||'.mp4');
+  const f=await engine();progress(8,'Preparing your video…');await f.writeFile(inputFile,src.data);
+  const probe=await f.exec(['-i',inputFile]);const log=f.on; // duration is read from ffmpeg log below
+  let duration=0;
+  const probeText=String(probe);
+  const m=probeText.match(/Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)/);
+  if(m)duration=Number(m[1])*3600+Number(m[2])*60+Number(m[3]);
+  if(!duration){ // Try a lightweight metadata read from a browser video element
+   duration=await new Promise(resolve=>{const v=document.createElement('video');v.preload='metadata';v.muted=true;v.onloadedmetadata=()=>{const d=v.duration;URL.revokeObjectURL(v.src);resolve(Number.isFinite(d)?d:0)};v.onerror=()=>resolve(0);v.src=URL.createObjectURL(new Blob([src.data]));});
   }
-
-  let parsed;
-  try{
-    parsed=new URL(raw);
-    if(!["http:","https:"].includes(parsed.protocol)) throw new Error("Invalid protocol");
-  }catch{
-    document.getElementById("status").textContent="Please enter a valid video URL.";
-    field.focus();
-    return;
+  if(!duration)throw Error('Could not read the video duration. Try an MP4, MOV or WebM file.');
+  if(mode==='gif'){
+   const sec=Math.min(Number($('duration').value),duration);const start=Math.max(0,(duration-sec)/2);
+   progress(15,'Creating your GIF…');
+   await f.exec(['-ss',String(start),'-t',String(sec),'-i',inputFile,'-vf','fps=12,scale=480:-1:flags=lanczos,split[a][b];[a]palettegen=stats_mode=diff[p];[b][p]paletteuse=dither=bayer','-loop','0','output.gif']);
+   addDownload(await f.readFile('output.gif'),inputName+'.gif','image/gif');
+  }else{
+   const n=Number($('count').value),length=mode==='clipping'?Number($('clipLength').value):Number($('duration').value)/n;
+   const seg=Math.min(length,Math.max(1,duration/n));
+   const starts=Array.from({length:n},(_,i)=>Math.max(0,Math.min(duration-seg,(duration-seg)*(i/(Math.max(1,n-1)))));
+   const files=[];
+   for(let i=0;i<n;i++){
+    const out='scene_'+i+'.mp4';progress(12+(i/n)*78,(mode==='trailer'?'Building trailer scene ':'Creating clip ')+(i+1)+' of '+n+'…');
+    const vf=mode==='trailer'?($('format').value==='9:16'?'scale=720:1280:force_original_aspect_ratio=decrease,pad=720:1280:(ow-iw)/2:(oh-ih)/2':$('format').value==='1:1'?'scale=720:720:force_original_aspect_ratio=decrease,pad=720:720:(ow-iw)/2:(oh-ih)/2':'scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2'):'scale=1280:-2:force_original_aspect_ratio=decrease';
+    await f.exec(['-ss',String(starts[i]),'-t',String(seg),'-i',inputFile,'-vf',vf,'-c:v','libx264','-preset','ultrafast','-crf','28','-c:a','aac','-b:a','96k','-movflags','+faststart',out]);
+    files.push(out);
+    if(mode==='clipping')addDownload(await f.readFile(out),inputName+'_clip_'+(i+1)+'.mp4','video/mp4');
+   }
+   if(mode==='trailer'){
+    const list=files.map(x=>"file '"+x+"'").join('\n');await f.writeFile('list.txt',new TextEncoder().encode(list));
+    await f.exec(['-f','concat','-safe','0','-i','list.txt','-c','copy','trailer.mp4']);
+    addDownload(await f.readFile('trailer.mp4'),inputName+'_trailer.mp4','video/mp4');
+    if($('music').value!=='Original audio')$('status').textContent='Trailer ready. Music packs are not bundled yet, so the trailer keeps the source audio.';
+   }
   }
-
-  setLoading(true,"Checking video link...");
-  document.getElementById("status").textContent="";
-  // This stage validates URL format only. Actual platform access checks and video processing
-  // will be connected to the processing service in a later step.
-  window.setTimeout(()=>{
-    setLoading(false);
-    document.getElementById("status").textContent=
-      "The link format looks valid. Video processing is not connected yet.";
-  },900);
-});
+  progress(100,'Finished. Download your file(s) below.');if(mode==='trailer'&&$('music').value!=='Original audio')$('status').textContent='Trailer ready. The selected music style is noted, but no licensed music track is bundled; original audio is retained.';
+ }catch(e){$('status').textContent='Could not finish: '+(e&&e.message?e.message:String(e));}
+ finally{working=false;$('start').disabled=false;}
+}
+$('start').addEventListener('click',run);
+renderSettings();
 </script>
-</body>
-</html>
+</body></html>
