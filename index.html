@@ -93,9 +93,9 @@ async function createCaptions(f,inputFile,inputName){
  const chunks=result.chunks||[];
  if(!chunks.length&&result.text){const clean=result.text.trim();if(clean)chunks.push({timestamp:[0,null],text:clean});}
  const stamp=t=>{t=Math.max(0,t||0);const h=Math.floor(t/3600),m=Math.floor(t%3600/60),sec=Math.floor(t%60),ms=Math.floor((t-Math.floor(t))*1000);return String(h).padStart(2,'0')+':'+String(m).padStart(2,'0')+':'+String(sec).padStart(2,'0')+','+String(ms).padStart(3,'0')};
- const cues=chunks.map((c,i)=>{const a=Array.isArray(c.timestamp)?c.timestamp[0]:0,b=Array.isArray(c.timestamp)?(c.timestamp[1]??a+2):a+2;return (i+1)+'\\n'+stamp(a)+' --> '+stamp(Math.max(a+.25,b))+'\\n'+String(c.text||'').trim()}).filter(x=>!x.endsWith('\\n'));
+ const cues=chunks.map((c,i)=>{const a=Array.isArray(c.timestamp)?c.timestamp[0]:0,b=Array.isArray(c.timestamp)?(c.timestamp[1]??a+2):a+2;return (i+1)+'\n'+stamp(a)+' --> '+stamp(Math.max(a+.25,b))+'\n'+String(c.text||'').trim()}).filter(x=>!x.endsWith('\n'));
  if(!cues.length)throw Error('Whisper could not detect spoken dialogue.');
- const blob=new Blob([cues.join('\\n\\n')+'\\n'],{type:'application/x-subrip;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');
+ const blob=new Blob([cues.join('\n\n')+'\n'],{type:'application/x-subrip;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');
  a.className='download';a.href=url;a.download=inputName+'_captions.srt';a.textContent='⬇ Download '+inputName+'_captions.srt';$('output').appendChild(a);
 }
 async function addFfmpegDownload(f,file,name,type){let bytes;try{bytes=await f.readFile(file)}catch(e){throw Error('FFmpeg could not read its generated '+name+' file. Try a shorter video or switch to MP4 format. Details: '+(e?.message||e))}if(!bytes||!bytes.length)throw Error('FFmpeg created an empty output for '+name+'. Try a shorter video.');const url=URL.createObjectURL(new Blob([bytes],{type}));const a=document.createElement('a');a.className='download';a.href=url;a.download=name;a.textContent='⬇ Download '+name;$('output').appendChild(a)}
