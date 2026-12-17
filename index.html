@@ -84,18 +84,18 @@ async function createCaptions(f,targetFile,outputName,duration){
  if(!captionWorker){const u=URL.createObjectURL(new Blob([workerSource],{type:'text/javascript'}));captionWorker=new Worker(u,{type:'module'});URL.revokeObjectURL(u)}
  const request=(id,audio)=>new Promise((resolve,reject)=>{const handler=e=>{const d=e.data;if(d.type==='model'){progress(75+Math.min(5,Math.max(0,(d.progress||0)/100*5)),'Whisper model loading · '+Math.round(d.progress||0)+'%');return}if(d.id!==id)return;captionWorker.removeEventListener('message',handler);if(d.type==='error')reject(new Error(d.message));else resolve(d.result)};captionWorker.addEventListener('message',handler);captionWorker.postMessage({id,audio},[audio.buffer])});
  const cues=[],chunkSeconds=20,total=Math.max(1,Math.ceil(duration/chunkSeconds));
- for(let k=0;k<total;k++){const offset=k*chunkSeconds,seconds=Math.min(chunkSeconds,duration-offset);progress(80+(k/total)*8,'Preparing speech audio · part '+(k+1)+' of '+total);await trackedExec(f,['-ss',String(offset),'-t',String(seconds),'-i',targetFile,'-vn','-ac','1','-ar','16000','-f','f32le','audio_'+k+'.raw']);const raw=await f.readFile('audio_'+k+'.raw');if(!raw||raw.length<16000)continue;const audio=new Float32Array(raw.buffer.slice(raw.byteOffset,raw.byteOffset+raw.byteLength));progress(84+(k/total)*5,'Whisper is transcribing dialogue · part '+(k+1)+' of '+total);const result=await request(k,audio);const parts=result.chunks||[];if(parts.length)for(const c of parts){const ts=Array.isArray(c.timestamp)?c.timestamp:[0,2];cues.push({start:offset+(ts[0]||0),end:offset+(ts[1]??(ts[0]||0)+2),text:String(c.text||'').trim()})}else if(result.text?.trim())cues.push({start:offset,end:offset+seconds,text:result.text.trim()})}
+ for(let k=0;k<total;k++){const offset=k*chunkSeconds,seconds=Math.min(chunkSeconds,duration-offset);progress(80+(k/total)*8,'Preparing speech audio · part '+(k+1)+' of '+total);await trackedExec(f,['-ss',String(offset),'-t',String(seconds),'-i',targetFile,'-vn','-ac','1','-ar','16000','-f','f32le','audio_'+k+'.raw']);const raw=await trackedRead(f,'audio_'+k+'.raw');if(!raw||raw.length<16000)continue;const audio=new Float32Array(raw.buffer.slice(raw.byteOffset,raw.byteOffset+raw.byteLength));progress(84+(k/total)*5,'Whisper is transcribing dialogue · part '+(k+1)+' of '+total);const result=await request(k,audio);const parts=result.chunks||[];if(parts.length)for(const c of parts){const ts=Array.isArray(c.timestamp)?c.timestamp:[0,2];cues.push({start:offset+(ts[0]||0),end:offset+(ts[1]??(ts[0]||0)+2),text:String(c.text||'').trim()})}else if(result.text?.trim())cues.push({start:offset,end:offset+seconds,text:result.text.trim()})}
  if(!cues.length)throw Error('Whisper could not detect spoken dialogue, so captions could not be burned in.');
  const stamp=t=>{t=Math.max(0,t||0);const h=Math.floor(t/3600),m=Math.floor(t%3600/60),sec=Math.floor(t%60),ms=Math.floor((t-Math.floor(t))*1000);return String(h).padStart(2,'0')+':'+String(m).padStart(2,'0')+':'+String(sec).padStart(2,'0')+','+String(ms).padStart(3,'0')};
  const srt=cues.map((c,i)=>(i+1)+'\n'+stamp(c.start)+' --> '+stamp(Math.max(c.start+.25,c.end))+'\n'+c.text).join('\n\n')+'\n';
- await f.writeFile('captions.srt',new TextEncoder().encode(srt));
+ await trackedWrite(f,'captions.srt',new TextEncoder().encode(srt));
  progress(90,'Burning captions directly into the video…');
  const burned='captioned_'+outputName;
  try{await trackedExec(f,['-i',targetFile,'-vf',"subtitles=captions.srt:force_style='FontName=Arial,FontSize=18,PrimaryColour=&H00FFFFFF,OutlineColour=&H00000000,BorderStyle=1,Outline=2,Shadow=1,Alignment=2,MarginV=28'",'-c:v','libx264','-preset','ultrafast','-crf','27','-c:a','aac','-b:a','128k','-movflags','+faststart',burned])}
  catch(err){await addFfmpegDownload(f,'captions.srt',outputName.replace(/\\.mp4$/,'')+'_captions.srt','application/x-subrip');throw Error('This browser FFmpeg build cannot burn subtitles into the video. I saved the SRT as a fallback. Details: '+(err?.message||err))}
  return burned;
 }
-async function addFfmpegDownload(f,file,name,type){let bytes;try{bytes=await f.readFile(file)}catch(e){throw Error('FFmpeg could not read its generated '+name+' file. Try a shorter video or switch to MP4 format. Details: '+(e?.message||e))}if(!bytes||!bytes.length)throw Error('FFmpeg created an empty output for '+name+'. Try a shorter video.');const url=URL.createObjectURL(new Blob([bytes],{type}));const a=document.createElement('a');a.className='download';a.href=url;a.download=name;a.textContent='⬇ Download '+name;$('output').appendChild(a)}
+async function addFfmpegDownload(f,file,name,type){let bytes;try{bytes=await trackedRead(f,file)}catch(e){throw Error('FFmpeg could not read its generated '+name+' file. Try a shorter video or switch to MP4 format. Details: '+(e?.message||e))}if(!bytes||!bytes.length)throw Error('FFmpeg created an empty output for '+name+'. Try a shorter video.');const url=URL.createObjectURL(new Blob([bytes],{type}));const a=document.createElement('a');a.className='download';a.href=url;a.download=name;a.textContent='⬇ Download '+name;$('output').appendChild(a)}
 async function run(){
  if(working)return;
  working=true;
@@ -114,7 +114,7 @@ async function run(){
   let f=await engine();
   const sourceBytes=src.data.slice();
   progress(8,'Preparing your video…');
-  await f.writeFile(inputFile,sourceBytes.slice());
+  await trackedWrite(f,inputFile,sourceBytes.slice());
   ffmpegLog='';
   progress(12,'Checking video duration and audio…');
   await trackedExec(f,['-i',inputFile]);
@@ -197,7 +197,7 @@ async function run(){
       ffmpeg=null;loaded=false;
       await new Promise(resolve=>setTimeout(resolve,250));
       f=await engine();
-      await f.writeFile(inputFile,sourceBytes.slice());
+      await trackedWrite(f,inputFile,sourceBytes.slice());
       await trackedExec(f,clipArgs);
      }
      let finalFile=out;
@@ -216,17 +216,17 @@ async function run(){
       ffmpeg=null;loaded=false;
       await new Promise(resolve=>setTimeout(resolve,150));
       f=await engine();
-      await f.writeFile(inputFile,sourceBytes.slice());
+      await trackedWrite(f,inputFile,sourceBytes.slice());
      }
     }
    }
    if(isTrailer){
     progress(65,'Joining the selected shots into one trailer…');
-    await f.writeFile('list.txt',new TextEncoder().encode(files.map(x=>"file '"+x+"'").join('\n')));
+    await trackedWrite(f,'list.txt',new TextEncoder().encode(files.map(x=>"file '"+x+"'").join('\n')));
     await trackedExec(f,['-f','concat','-safe','0','-i','list.txt','-c','copy','trailer_silent.mp4']);
     if($('music').value==='spicy'){
      progress(69,'Composing a fantasy score matched to the edit pace…');
-     await f.writeFile('music.wav',makeSpicyBeat(Math.max(1,trailerDurations.reduce((a,b)=>a+b,0)),Math.min(1.5,Math.max(.8,cuts.length/Math.max(1,duration/4)))));
+     await trackedWrite(f,'music.wav',makeSpicyBeat(Math.max(1,trailerDurations.reduce((a,b)=>a+b,0)),Math.min(1.5,Math.max(.8,cuts.length/Math.max(1,duration/4)))));
      if($('voice').value==='yes'&&sourceHasAudio){
       await trackedExec(f,['-i','trailer_silent.mp4','-i','music.wav','-filter_complex','[1:a][0:a]sidechaincompress=threshold=0.018:ratio=5:attack=15:release=650[ducked];[0:a]volume=1.65[voice];[ducked]volume=0.85[music];[voice][music]amix=inputs=2:duration=first:dropout_transition=2:normalize=0,alimiter=limit=0.95[a]','-map','0:v:0','-map','[a]','-c:v','copy','-c:a','aac','-b:a','128k','-shortest','trailer.mp4']);
      }else{
