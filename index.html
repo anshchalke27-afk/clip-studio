@@ -42,9 +42,21 @@ header{text-align:center;padding:22px 0 26px}h1{font-size:34px;letter-spacing:2p
 <p class="note">Processing runs on your device using FFmpeg.wasm. Use videos you own or have permission to edit. Large files may be slow or exceed your phone's available memory. Closing this page clears the temporary working files.</p>
 </section><footer>Clip Studio · No customer account required</footer>
 </main>
+<script>
+window.__clipStudioBootError = null;
+window.addEventListener('error',e=>{const el=document.getElementById('status');if(el&&window.__clipStudioBootError)el.textContent='App startup failed: '+window.__clipStudioBootError;});
+</script>
 <script type="module">
-import { FFmpeg } from 'https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/dist/esm/index.js';
-import { toBlobURL } from 'https://cdn.jsdelivr.net/npm/@ffmpeg/util@0.12.1/dist/esm/index.js';
+let FFmpeg,toBlobURL;
+try {
+ ({FFmpeg}=await import('https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/dist/esm/index.js'));
+ ({toBlobURL}=await import('https://cdn.jsdelivr.net/npm/@ffmpeg/util@0.12.1/dist/esm/index.js'));
+} catch(e) {
+ window.__clipStudioBootError=e?.message||String(e);
+ const el=document.getElementById('status');
+ if(el)el.textContent='Video engine could not start: '+window.__clipStudioBootError+'. Refresh the page and try again.';
+ throw e;
+}
 const $=id=>document.getElementById(id);
 let mode='clipping',source='file',ffmpeg=null,loaded=false,working=false,ffmpegLog='',captionWorker=null,overallProgress=0,commandBase=0,commandSpan=0;
 const settings={
@@ -258,5 +270,5 @@ async function run(){
   $('start').disabled=false;
  }
 }
-$('start').addEventListener('click',run);renderSettings();
+$('start').addEventListener('click',run);renderSettings();$('status').textContent='App ready. Choose a video and press Create clips.';
 </script></body></html>
