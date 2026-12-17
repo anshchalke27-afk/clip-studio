@@ -183,12 +183,23 @@ async function run(){
     }
    }else{
     for(let i=0;i<n;i++){
-     const out='scene_'+i+'.mp4';
+     const out='clip_output_'+(i+1)+'.mp4';
      const clipName=inputName+'_clip_'+(i+1);
      const clipStart=starts[i];
      progress(18+(i/n)*76,'Creating clip '+(i+1)+' of '+n+'…');
      const vf='scale=480:-2:force_original_aspect_ratio=decrease';
-     await trackedExec(f,['-ss',String(clipStart),'-t',String(seg),'-i',inputFile,'-vf',vf,'-c:v','libx264','-preset','ultrafast','-crf','32','-threads','1','-filter_threads','1','-c:a','aac','-b:a','64k','-movflags','+faststart',out]);
+     const clipArgs=['-ss',String(clipStart),'-t',String(seg),'-i',inputFile,'-vf',vf,'-c:v','libx264','-preset','ultrafast','-crf','32','-threads','1','-filter_threads','1','-c:a','aac','-b:a','64k','-movflags','+faststart',out];
+     try{await trackedExec(f,clipArgs)}catch(firstError){
+      const message=String(firstError?.message||firstError);
+      if(!/FS error|ErrnoError|memory access out of bounds/i.test(message))throw firstError;
+      $('status').textContent='Recovering the video engine and retrying clip '+(i+1)+'…';
+      try{f.terminate()}catch{}
+      ffmpeg=null;loaded=false;
+      await new Promise(resolve=>setTimeout(resolve,250));
+      f=await engine();
+      await f.writeFile(inputFile,sourceBytes.slice());
+      await trackedExec(f,clipArgs);
+     }
      let finalFile=out;
      if($('makeCaptions').checked){
       progress(20+(i/n)*76,'Adding captions to clip '+(i+1)+' of '+n+'…');
