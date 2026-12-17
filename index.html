@@ -234,6 +234,7 @@ async function run(){
   $('status').textContent='Could not finish: '+(e&&e.message?e.message:String(e));
   $('progressLabel').textContent=Math.floor(overallProgress)+'% · Stopped — '+(e?.message||'Error');
  }finally{
+  if(ffmpeg&&loaded){try{await ffmpeg.deleteFile(inputFile)}catch{}}
   working=false;
   $('start').disabled=false;
  }
