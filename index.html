@@ -111,9 +111,10 @@ async function run(){
   inputName=safeName(src.name.replace(/\.[^.]+$/,''));
   inputFile='input'+((src.name.match(/\.[a-z0-9]{2,5}$/i)||[])[0]||'.mp4');
   progress(3,'Loading the video engine…');
-  const f=await engine();
+  let f=await engine();
+  const sourceBytes=src.data;
   progress(8,'Preparing your video…');
-  await f.writeFile(inputFile,src.data);\n  src.data=null;
+  await f.writeFile(inputFile,sourceBytes);
   ffmpegLog='';
   progress(12,'Checking video duration and audio…');
   await trackedExec(f,['-i',inputFile]);
@@ -123,7 +124,7 @@ async function run(){
   if(!duration)duration=await new Promise(resolve=>{
    const v=document.createElement('video');v.preload='metadata';
    v.onloadedmetadata=()=>{const d=v.duration;URL.revokeObjectURL(v.src);resolve(Number.isFinite(d)?d:0)};
-   v.onerror=()=>resolve(0);v.src=URL.createObjectURL(new Blob([src.data]));
+   v.onerror=()=>resolve(0);v.src=URL.createObjectURL(new Blob([sourceBytes]));
   });
   if(!duration)throw Error('Could not read the video duration. Try an MP4, MOV or WebM file.');
   if(mode==='gif'){
@@ -186,8 +187,8 @@ async function run(){
      const clipName=inputName+'_clip_'+(i+1);
      const clipStart=starts[i];
      progress(18+(i/n)*76,'Creating clip '+(i+1)+' of '+n+'…');
-     const vf='scale=720:-2:force_original_aspect_ratio=decrease';
-     await trackedExec(f,['-ss',String(clipStart),'-t',String(seg),'-i',inputFile,'-vf',vf,'-c:v','libx264','-preset','ultrafast','-crf','30','-c:a','aac','-b:a','80k','-movflags','+faststart',out]);
+     const vf='scale=480:-2:force_original_aspect_ratio=decrease';
+     await trackedExec(f,['-ss',String(clipStart),'-t',String(seg),'-i',inputFile,'-vf',vf,'-c:v','libx264','-preset','ultrafast','-crf','32','-threads','1','-filter_threads','1','-c:a','aac','-b:a','64k','-movflags','+faststart',out]);
      let finalFile=out;
      if($('makeCaptions').checked){
       progress(20+(i/n)*76,'Adding captions to clip '+(i+1)+' of '+n+'…');
@@ -198,7 +199,14 @@ async function run(){
       if(temp && temp!==inputFile){try{await f.deleteFile(temp)}catch{}}
      }
      $('status').textContent='Clip '+(i+1)+' of '+n+' is ready. Its download button is available above; continuing with the next clip…';
-     if(i<n-1)await new Promise(resolve=>setTimeout(resolve,80));
+     if(i<n-1){
+      $('status').textContent='Releasing memory before the next clip…';
+      try{f.terminate()}catch{}
+      ffmpeg=null;loaded=false;
+      await new Promise(resolve=>setTimeout(resolve,150));
+      f=await engine();
+      await f.writeFile(inputFile,sourceBytes);
+     }
     }
    }
    if(isTrailer){
