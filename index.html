@@ -122,7 +122,8 @@ async function run(){
   await trackedWrite(f,inputFile,sourceBytes);
   ffmpegLog='';
   progress(12,'Checking video duration and audio…');
-  await trackedExec(f,['-i',inputFile]);
+  // Probe metadata only: FFmpeg returns code 1 for an input-only command because no output was requested. This is expected, not a processing failure.
+  try{await f.exec(['-i',inputFile])}catch(e){if(!/At least one output file must be specified/i.test(String(e?.message||e)))throw e}
   const m=ffmpegLog.match(/Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)/);
   let duration=m?Number(m[1])*3600+Number(m[2])*60+Number(m[3]):0;
   const sourceHasAudio=/Audio:/i.test(ffmpegLog);
