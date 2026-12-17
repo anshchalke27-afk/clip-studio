@@ -56,25 +56,25 @@ function renderSettings(){const d=settings[mode];$('heading').textContent=d.titl
 document.querySelectorAll('.mode').forEach(b=>b.addEventListener('click',()=>{if(working)return;mode=b.dataset.mode;document.querySelectorAll('.mode').forEach(x=>x.classList.toggle('active',x===b));renderSettings()}));
 document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{source=b.dataset.source;document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x===b));$('fileSource').classList.toggle('hidden',source!=='file');$('urlSource').classList.toggle('hidden',source!=='url')}));
 function progress(p,msg){overallProgress=Math.max(overallProgress,Math.min(99,Math.max(0,p)));$('progress').style.display='block';$('bar').style.width=overallProgress+'%';$('progressLabel').textContent=Math.floor(overallProgress)+'% · '+(msg||'Working…')}
-async function trackedExec(f,args){return f.exec(args)}
+async function trackedExec(f,args){commandBase=overallProgress;commandSpan=Math.min(2.5,Math.max(0,99-commandBase));return f.exec(args)}
 function youtubeId(raw){try{const u=new URL(raw);if(u.hostname==='youtu.be')return u.pathname.split('/').filter(Boolean)[0]||'';if(/(^|\.)youtube\.com$/i.test(u.hostname)){if(u.pathname==='/watch')return u.searchParams.get('v')||'';const m=u.pathname.match(/^\/(?:embed|shorts|live)\/([^/?]+)/);return m?m[1]:''}}catch{}return ''}
 $('videoUrl').addEventListener('input',()=>{const id=youtubeId($('videoUrl').value.trim());$('youtubePreview').classList.toggle('hidden',!id);$('youtubeFrame').src=id?'https://www.youtube-nocookie.com/embed/'+encodeURIComponent(id):'about:blank'});
 async function getInput(){if(source==='file'){const f=$('videoFile').files[0];if(!f)throw Error('Choose a video file first.');const data=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(new Uint8Array(reader.result));reader.onerror=()=>reject(new Error('Your phone could not read this video file. Please select it again from Gallery or Files.'));reader.readAsArrayBuffer(f)});return {data,name:f.name||'uploaded-video.mp4'}}const raw=$('videoUrl').value.trim();if(!raw)throw Error('Paste a direct video file URL first.');if(youtubeId(raw))throw Error('YouTube preview is available, but direct clipping is not supported. YouTube restricts downloading video streams in this browser. Use an authorised video file or direct-download URL.');let u;try{u=new URL(raw)}catch{throw Error('Enter a valid video URL.')}if(!['http:','https:'].includes(u.protocol))throw Error('Only HTTPS or HTTP video URLs are accepted.');progress(3,'Fetching the direct video file from the permitted source…');let res;try{res=await fetch(u.href)}catch{throw Error('This source does not allow browser access (CORS), or it blocks downloads. Please upload the video file instead.')}if(!res.ok)throw Error('The source refused the video request (HTTP '+res.status+'). Upload the file instead.');const type=res.headers.get('content-type')||'';if(type&&!type.startsWith('video/')&&!type.includes('octet-stream'))throw Error('That link did not return a direct video file. Paste a direct video-file URL or upload the video.');const blob=await res.blob();if(!blob.size)throw Error('The video file was empty.');return {data:new Uint8Array(await blob.arrayBuffer()),name:(u.pathname.split('/').pop()||'source-video.mp4').replace(/[^\w.-]/g,'_')}}
-async function engine(){if(loaded)return ffmpeg;$('status').textContent='Loading video engine (first use may take a minute)…';ffmpeg=new FFmpeg();ffmpeg.on('log',({message})=>{ffmpegLog+=message+'\n'});ffmpeg.on('progress',()=>{});const base='https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/esm';const workerBase='https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/dist/esm';
+async function engine(){if(loaded)return ffmpeg;$('status').textContent='Loading video engine (first use may take a minute)…';ffmpeg=new FFmpeg();ffmpeg.on('log',({message})=>{ffmpegLog+=message+'\n'});ffmpeg.on('progress',({progress:p})=>{if(working)progress(commandBase+commandSpan*Math.max(0,Math.min(1,p)),'Processing current step…')});const base='https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/esm';const workerBase='https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/dist/esm';
 const workerResponse=await fetch(workerBase+'/worker.js');
 if(!workerResponse.ok)throw Error('Could not download the FFmpeg worker (HTTP '+workerResponse.status+').');
 const workerText=(await workerResponse.text()).replace(/(["'])(\.\/[^\"']+\.js)\1/g,(_,q,path)=>q+workerBase+'/'+path.slice(2)+q);
 const classWorkerURL=URL.createObjectURL(new Blob([workerText],{type:'text/javascript'}));
 try{await ffmpeg.load({classWorkerURL,coreURL:await toBlobURL(base+'/ffmpeg-core.js','text/javascript'),wasmURL:await toBlobURL(base+'/ffmpeg-core.wasm','application/wasm')});}
 finally{URL.revokeObjectURL(classWorkerURL);}loaded=true;return ffmpeg}
-function makeSpicyBeat(seconds){
- const sr=22050,total=Math.max(1,Math.min(60,seconds)),length=Math.floor(sr*total),mix=new Float32Array(length),beat=0.5;
- function kick(t){const start=Math.floor(t*sr),n=Math.floor(sr*.22);for(let i=0;i<n&&start+i<length;i++){const x=i/sr,env=Math.exp(-x*18),freq=48+105*Math.exp(-x*24);mix[start+i]+=Math.sin(2*Math.PI*freq*x)*env*.72}}
- function snare(t){const start=Math.floor(t*sr),n=Math.floor(sr*.16);for(let i=0;i<n&&start+i<length;i++){const x=i/sr,env=Math.exp(-x*25),noise=Math.random()*2-1;mix[start+i]+=(noise*.72+Math.sin(2*Math.PI*185*x)*.22)*env*.34}}
- function hat(t,level=.12){const start=Math.floor(t*sr),n=Math.floor(sr*.045);for(let i=0;i<n&&start+i<length;i++){const x=i/sr;mix[start+i]+=(Math.random()*2-1)*Math.exp(-x*85)*level}}
- const notes=[55,55,65.41,73.42,82.41,73.42,65.41,61.74];
- for(let t=0,step=0;t<total;t+=beat,step++){kick(t);if(step%4===1||step%4===3)snare(t);hat(t,.10);hat(t+.25,.065);const hz=notes[step%notes.length],start=Math.floor(t*sr),n=Math.floor(sr*.42);for(let i=0;i<n&&start+i<length;i++){const x=i/sr,env=Math.min(1,x*35)*Math.exp(-x*2.5);mix[start+i]+=Math.sin(2*Math.PI*hz*x)*env*.17+Math.sin(2*Math.PI*hz*2*x)*env*.035}}
- let peak=0;for(let i=0;i<length;i++)peak=Math.max(peak,Math.abs(mix[i]));const gain=peak>.92?.92/peak:1;
+function makeSpicyBeat(seconds,pace=1){
+ const sr=22050,total=Math.max(1,Math.min(60,seconds)),length=Math.floor(sr*total),mix=new Float32Array(length),beat=.62/Math.max(.8,Math.min(1.5,pace));
+ const scale=[55,65.41,73.42,82.41,98,110,123.47,146.83],chords=[[55,65.41,82.41],[49,61.74,73.42],[43.65,55,65.41],[49,61.74,82.41]];
+ function addTone(startSec,duration,freq,level,type='pad'){const start=Math.max(0,Math.floor(startSec*sr)),n=Math.floor(duration*sr);for(let i=0;i<n&&start+i<length;i++){const t=i/sr,attack=Math.min(1,t/(type==='bell'?.008:.35)),release=Math.min(1,(duration-t)/(type==='bell'?.35:.8)),env=Math.max(0,Math.min(attack,release));let wave=Math.sin(2*Math.PI*freq*t);if(type==='pad')wave=.62*wave+.24*Math.sin(2*Math.PI*freq*2*t)+.14*Math.sin(2*Math.PI*freq*3*t);if(type==='bell')wave=.72*wave+.2*Math.sin(2*Math.PI*freq*2.01*t)+.08*Math.sin(2*Math.PI*freq*3.9*t);mix[start+i]+=wave*env*level}}
+ function boom(t){const start=Math.floor(t*sr),n=Math.floor(sr*.8);for(let i=0;i<n&&start+i<length;i++){const x=i/sr;mix[start+i]+=Math.sin(2*Math.PI*(42+65*Math.exp(-x*5))*x)*Math.exp(-x*5)*.5}}
+ const bar=beat*4;
+ for(let t=0,barNo=0;t<total;t+=bar,barNo++){const chord=chords[barNo%chords.length];chord.forEach((hz,j)=>addTone(t,Math.min(bar,total-t),hz*(j===2?2:1),j===0?.19:.105,'pad'));if(barNo%2===0)boom(t);for(let j=0;j<4;j++){const at=t+j*beat;if(at>=total)continue;addTone(at,.34,scale[(barNo*2+j*2)%scale.length]*2,.075,'bell');if(pace>1.08&&j%2===1)boom(at)}}
+ let peak=0;for(let i=0;i<length;i++)peak=Math.max(peak,Math.abs(mix[i]));const gain=peak>.88?.88/peak:1;
  const buffer=new ArrayBuffer(44+length*2),view=new DataView(buffer),write=(o,str)=>{for(let i=0;i<str.length;i++)view.setUint8(o+i,str.charCodeAt(i))};write(0,'RIFF');view.setUint32(4,36+length*2,true);write(8,'WAVE');write(12,'fmt ');view.setUint32(16,16,true);view.setUint16(20,1,true);view.setUint16(22,1,true);view.setUint32(24,sr,true);view.setUint32(28,sr*2,true);view.setUint16(32,2,true);view.setUint16(34,16,true);write(36,'data');view.setUint32(40,length*2,true);for(let i=0;i<length;i++){const v=Math.max(-1,Math.min(1,mix[i]*gain));view.setInt16(44+i*2,v<0?v*32768:v*32767,true)}return new Uint8Array(buffer)
 }
 function safeName(s){return s.replace(/[^a-z0-9_-]/gi,'_').slice(0,50)||'clip'}
@@ -110,10 +110,12 @@ async function run(){
   const src=await getInput();
   inputName=safeName(src.name.replace(/\.[^.]+$/,''));
   inputFile='input'+((src.name.match(/\.[a-z0-9]{2,5}$/i)||[])[0]||'.mp4');
+  progress(3,'Loading the video engine…');
   const f=await engine();
   progress(8,'Preparing your video…');
   await f.writeFile(inputFile,src.data);
   ffmpegLog='';
+  progress(12,'Checking video duration and audio…');
   await trackedExec(f,['-i',inputFile]);
   const m=ffmpegLog.match(/Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)/);
   let duration=m?Number(m[1])*3600+Number(m[2])*60+Number(m[3]):0;
@@ -177,8 +179,8 @@ async function run(){
     await f.writeFile('list.txt',new TextEncoder().encode(files.map(x=>"file '"+x+"'").join('\n')));
     await trackedExec(f,['-f','concat','-safe','0','-i','list.txt','-c','copy','trailer_silent.mp4']);
     if($('music').value==='spicy'){
-     progress(69,'Composing the original cinematic fantasy score…');
-     await f.writeFile('music.wav',makeSpicyBeat(Math.max(1,seg*n)));
+     progress(69,'Composing a fantasy score matched to the edit pace…');
+     await f.writeFile('music.wav',makeSpicyBeat(Math.max(1,trailerDurations.reduce((a,b)=>a+b,0)),Math.min(1.5,Math.max(.8,cuts.length/Math.max(1,duration/4)))));
      if($('voice').value==='yes'&&sourceHasAudio){
       await trackedExec(f,['-i','trailer_silent.mp4','-i','music.wav','-filter_complex','[1:a][0:a]sidechaincompress=threshold=0.025:ratio=8:attack=20:release=450[ducked];[0:a]volume=0.88[voice];[ducked]volume=0.42[music];[voice][music]amix=inputs=2:duration=first:dropout_transition=2[a]','-map','0:v:0','-map','[a]','-c:v','copy','-c:a','aac','-b:a','128k','-shortest','trailer.mp4']);
      }else{
