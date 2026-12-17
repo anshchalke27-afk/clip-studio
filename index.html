@@ -117,9 +117,10 @@ async function run(){
   inputFile='input'+((src.name.match(/\.[a-z0-9]{2,5}$/i)||[])[0]||'.mp4');
   progress(3,'Loading the video engine…');
   let f=await engine();
-  const sourceBytes=src.data;
+  // Preserve a master copy because FFmpeg.wasm may detach the buffer passed to writeFile.
+  const sourceBytes=new Uint8Array(src.data);
   progress(8,'Preparing your video…');
-  await trackedWrite(f,inputFile,sourceBytes);
+  await trackedWrite(f,inputFile,sourceBytes.slice());
   ffmpegLog='';
   progress(12,'Checking video duration and audio…');
   // Probe metadata only: FFmpeg returns code 1 for an input-only command because no output was requested. This is expected, not a processing failure.
@@ -170,6 +171,23 @@ async function run(){
      starts.push(Math.max(min,Math.min(max,chosen)));
     }
     starts=[...new Set(starts)].sort((x,y)=>x-y);
+   }else if(mode==='clip'){
+    progress(15,'Scanning the full video for scene changes and active moments…');
+    ffmpegLog='';
+    await trackedExec(f,['-i',inputFile,'-vf','select=gt(scene\\,0.18),showinfo',...(sourceHasAudio?['-af','silencedetect=noise=-35dB:d=0.25']:[]),'-f','null','-']);
+    cuts=[...new Set([...ffmpegLog.matchAll(/pts_time:([0-9.]+)/g)].map(x=>Number(x[1])).filter(t=>t>0.5&&t<duration-1).sort((x,y)=>x-y))];
+    const dialogueStarts=sourceHasAudio?[...new Set([...ffmpegLog.matchAll(/silence_end:\\s*([0-9.]+)/g)].map(x=>Number(x[1])).filter(t=>t>0.5&&t<duration-1))]:[];
+    const candidates=[...new Set([...cuts,...dialogueStarts])].sort((a,b)=>a-b);
+    const chosen=[];
+    for(let i=0;i<n;i++){
+     const target=span*((i+0.5)/n);
+     const window=Math.max(seg*0.75,span/(n*2));
+     const eligible=candidates.filter(t=>t>=Math.max(0,target-window)&&t<=Math.min(span,target+window)&&chosen.every(p=>Math.abs(t-p)>=seg*0.8));
+     const pool=eligible.length?eligible:candidates.filter(t=>t>=0&&t<=span&&chosen.every(p=>Math.abs(t-p)>=seg*0.8));
+     const pick=pool.length?pool.reduce((best,t)=>Math.abs(t-target)<Math.abs(best-target)?t:best,pool[0]):target;
+     chosen.push(Math.max(0,Math.min(span,pick)));
+    }
+    starts=chosen.sort((a,b)=>a-b);
    }
    const files=[];
    if(isTrailer){
@@ -203,7 +221,7 @@ async function run(){
       ffmpeg=null;loaded=false;
       await new Promise(resolve=>setTimeout(resolve,250));
       f=await engine();
-      await trackedWrite(f,inputFile,sourceBytes);
+      await trackedWrite(f,inputFile,sourceBytes.slice());
       await trackedExec(f,clipArgs);
      }
      let finalFile=out;
