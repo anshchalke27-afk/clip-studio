@@ -166,6 +166,7 @@ async function run(){
    }
    const files=[];
    if(isTrailer){
+    for(let i=0;i<n;i++){
     const out='scene_'+i+'.mp4';
     progress(24+(i/n)*39,(isTrailer?'Editing short trailer shot ':'Creating clip ')+(i+1)+' of '+n+'…');
     const fmt=$('format')?.value||'16:9';
@@ -178,7 +179,7 @@ async function run(){
     await trackedExec(f,['-ss',String(starts[i]),'-t',String(shotLength),'-i',inputFile,'-vf',vf,'-c:v','libx264','-preset','ultrafast','-crf','28','-c:a','aac','-b:a','96k','-movflags','+faststart',out]);
     files.push(out);
     if(!isTrailer&&!$('makeCaptions').checked)await addFfmpegDownload(f,out,inputName+'_clip_'+(i+1)+'.mp4','video/mp4');
-
+    }
    }else{
     for(let i=0;i<n;i++){
      const out='scene_'+i+'.mp4';
