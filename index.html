@@ -112,9 +112,9 @@ async function run(){
   inputFile='input'+((src.name.match(/\.[a-z0-9]{2,5}$/i)||[])[0]||'.mp4');
   progress(3,'Loading the video engine…');
   let f=await engine();
-  const sourceBytes=src.data;
+  const sourceBytes=src.data.slice();
   progress(8,'Preparing your video…');
-  await f.writeFile(inputFile,sourceBytes);
+  await f.writeFile(inputFile,sourceBytes.slice());
   ffmpegLog='';
   progress(12,'Checking video duration and audio…');
   await trackedExec(f,['-i',inputFile]);
@@ -205,7 +205,7 @@ async function run(){
       ffmpeg=null;loaded=false;
       await new Promise(resolve=>setTimeout(resolve,150));
       f=await engine();
-      await f.writeFile(inputFile,sourceBytes);
+      await f.writeFile(inputFile,sourceBytes.slice());
      }
     }
    }
