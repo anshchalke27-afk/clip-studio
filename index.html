@@ -144,17 +144,21 @@ async function run(){
    if(isTrailer){
     progress(16,'Finding scene changes and planning a varied 2–6 second edit…');
     ffmpegLog='';
-    await trackedExec(f,['-i',inputFile,'-vf','select=gt(scene\\,0.20),showinfo','-an','-f','null','-']);
+    await trackedExec(f,['-i',inputFile,'-vf','select=gt(scene\\,0.20),showinfo',...(sourceHasAudio?['-af','silencedetect=noise=-35dB:d=0.25']:[]),'-f','null','-']);
     cuts=[...new Set([...ffmpegLog.matchAll(/pts_time:([0-9.]+)/g)].map(x=>Number(x[1])).filter(t=>t>1&&t<duration-2).sort((x,y)=>x-y))];
-    const candidates=[0,...cuts];
+    const dialogueStarts=sourceHasAudio?[...new Set([...ffmpegLog.matchAll(/silence_end:\s*([0-9.]+)/g)].map(x=>Number(x[1])).filter(t=>t>0.5&&t<duration-2).sort((x,y)=>x-y))]:[];
+    const candidates=[...new Set([0,...cuts,...dialogueStarts])].sort((a,b)=>a-b);
     starts=[0];
     for(let slot=1;slot<n;slot++){
-     const target=span*(slot/(n-1));
+     const earlyPhase=slot<=3;
+     const target=earlyPhase?span*(0.025+slot*0.025):span*(0.10+((slot-3)/Math.max(1,n-4))*0.90);
      const min=starts[starts.length-1]+trailerDurations[slot-1];
      const remaining=trailerDurations.slice(slot).reduce((a,b)=>a+b,0);
      const max=Math.max(min,duration-remaining);
-     const eligible=candidates.filter(t=>t>=min&&t<=max);
-     const pool=eligible.length?eligible:[target];
+     const eligible=candidates.filter(t=>t>=min&&t<=max&&(earlyPhase?t<=duration*0.28:true));
+     const dialogueEligible=dialogueStarts.filter(t=>t>=min&&t<=max&&(earlyPhase?t<=duration*0.28:true));
+     const preferred=earlyPhase&&dialogueEligible.length?dialogueEligible:eligible;
+     const pool=preferred.length?preferred:(eligible.length?eligible:[target]);
      const chosen=pool.reduce((best,t)=>Math.abs(t-target)<Math.abs(best-target)?t:best,pool[0]);
      starts.push(Math.max(min,Math.min(max,chosen)));
     }
@@ -183,7 +187,7 @@ async function run(){
      progress(69,'Composing a fantasy score matched to the edit pace…');
      await f.writeFile('music.wav',makeSpicyBeat(Math.max(1,trailerDurations.reduce((a,b)=>a+b,0)),Math.min(1.5,Math.max(.8,cuts.length/Math.max(1,duration/4)))));
      if($('voice').value==='yes'&&sourceHasAudio){
-      await trackedExec(f,['-i','trailer_silent.mp4','-i','music.wav','-filter_complex','[1:a][0:a]sidechaincompress=threshold=0.025:ratio=8:attack=20:release=450[ducked];[0:a]volume=0.88[voice];[ducked]volume=0.42[music];[voice][music]amix=inputs=2:duration=first:dropout_transition=2[a]','-map','0:v:0','-map','[a]','-c:v','copy','-c:a','aac','-b:a','128k','-shortest','trailer.mp4']);
+      await trackedExec(f,['-i','trailer_silent.mp4','-i','music.wav','-filter_complex','[1:a][0:a]sidechaincompress=threshold=0.018:ratio=5:attack=15:release=650[ducked];[0:a]volume=1.65[voice];[ducked]volume=0.85[music];[voice][music]amix=inputs=2:duration=first:dropout_transition=2:normalize=0,alimiter=limit=0.95[a]','-map','0:v:0','-map','[a]','-c:v','copy','-c:a','aac','-b:a','128k','-shortest','trailer.mp4']);
      }else{
       await trackedExec(f,['-i','trailer_silent.mp4','-i','music.wav','-map','0:v:0','-map','1:a:0','-c:v','copy','-c:a','aac','-shortest','trailer.mp4']);
      }
