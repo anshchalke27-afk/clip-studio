@@ -95,11 +95,119 @@ async function createCaptions(f,targetFile,outputName,duration){
  return burned;
 }
 async function addFfmpegDownload(f,file,name,type){let bytes;try{bytes=await f.readFile(file)}catch(e){throw Error('FFmpeg could not read its generated '+name+' file. Try a shorter video or switch to MP4 format. Details: '+(e?.message||e))}if(!bytes||!bytes.length)throw Error('FFmpeg created an empty output for '+name+'. Try a shorter video.');const url=URL.createObjectURL(new Blob([bytes],{type}));const a=document.createElement('a');a.className='download';a.href=url;a.download=name;a.textContent='⬇ Download '+name;$('output').appendChild(a)}
-async function run(){if(working)return;working=true;$('start').disabled=true;$('output').innerHTML='';overallProgress=0;$('bar').style.width='0%';$('progress').style.display='block';$('progressLabel').textContent='0% · Starting…';let inputName='source',inputFile='input.mp4';try{const src=await getInput();inputName=safeName(src.name.replace(/\.[^.]+$/,''));inputFile='input'+((src.name.match(/\.[a-z0-9]{2,5}$/i)||[])[0]||'.mp4');const f=await engine();progress(8,'Preparing your video…');await f.writeFile(inputFile,src.data);ffmpegLog='';await trackedExec(f,['-i',inputFile]);const m=ffmpegLog.match(/Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)/);let duration=m?Number(m[1])*3600+Number(m[2])*60+Number(m[3]):0;const sourceHasAudio=/Audio:/i.test(ffmpegLog);if(!duration)duration=await new Promise(resolve=>{const v=document.createElement('video');v.preload='metadata';v.onloadedmetadata=()=>{const d=v.duration;URL.revokeObjectURL(v.src);resolve(Number.isFinite(d)?d:0)};v.onerror=()=>resolve(0);v.src=URL.createObjectURL(new Blob([src.data]))});if(!duration)throw Error('Could not read the video duration. Try an MP4, MOV or WebM file.');
-if(mode==='gif'){const sec=Math.min(Number($('duration').value),duration),start=Math.max(0,(duration-sec)/2);progress(15,'Creating your GIF…');await trackedExec(f,['-ss',String(start),'-t',String(sec),'-i',inputFile,'-vf','fps=12,scale=480:-1:flags=lanczos,split[a][b];[a]palettegen=stats_mode=diff[p];[b][p]paletteuse=dither=bayer','-loop','0','output.gif']);await addFfmpegDownload(f,'output.gif',inputName+'.gif','image/gif')}
-else{const n=mode==='trailer'?6:Number($('count').value),length=mode==='trailer'?10:mode==='clipping'?Number($('clipLength').value):Number($('duration').value),seg=mode==='trailer'?Math.min(10,duration/6):Math.min(length,Math.max(1,duration/n)),span=Math.max(0,duration-seg);let starts=Array.from({length:n},(_,i)=>Math.max(0,Math.min(span,span*(i/Math.max(1,n-1)))));if(mode==='trailer'){progress(9,'Finding distinct scene changes and keeping the opening context…');ffmpegLog='';await trackedExec(f,['-i',inputFile,'-vf','select=gt(scene\\,0.20),showinfo','-an','-f','null','-']);const cuts=[...new Set([...ffmpegLog.matchAll(/pts_time:([0-9.]+)/g)].map(m=>Number(m[1])).filter(t=>t>1&&t<duration-seg).sort((a,b)=>a-b))];const candidates=[0,...cuts];starts=[0];for(let slot=1;slot<n;slot++){const target=span*(slot/(n-1));const min=starts[starts.length-1]+seg;const max=span-(n-1-slot)*seg;const eligible=candidates.filter(t=>t>=min&&t<=max);const pool=eligible.length?eligible:[target];const chosen=pool.reduce((best,t)=>Math.abs(t-target)<Math.abs(best-target)?t:best,pool[0]);starts.push(Math.max(min,Math.min(max,chosen)));}starts=[...new Set(starts)].sort((a,b)=>a-b);}const files=[];for(let i=0;i<n;i++){const out='scene_'+i+'.mp4';progress(12+(i/n)*78,(mode==='trailer'?'Building trailer scene ':'Creating clip ')+(i+1)+' of '+n+'…');const fmt=$('format')?.value||'16:9',vf=mode==='trailer'?(fmt==='9:16'?'scale=720:1280:force_original_aspect_ratio=decrease,pad=720:1280:(ow-iw)/2:(oh-ih)/2':fmt==='1:1'?'scale=720:720:force_original_aspect_ratio=decrease,pad=720:720:(ow-iw)/2:(oh-ih)/2':'scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2'):'scale=1280:-2:force_original_aspect_ratio=decrease';await trackedExec(f,['-ss',String(starts[i]),'-t',String(seg),'-i',inputFile,'-vf',vf,'-c:v','libx264','-preset','ultrafast','-crf','28','-c:a','aac','-b:a','96k','-movflags','+faststart',out]);files.push(out);if(mode==='clipping'&&!$('makeCaptions').checked)await addFfmpegDownload(f,out,inputName+'_clip_'+(i+1)+'.mp4','video/mp4')}
-if(mode==='trailer'){await f.writeFile('list.txt',new TextEncoder().encode(files.map(x=>"file '"+x+"'").join('\n')));await trackedExec(f,['-f','concat','-safe','0','-i','list.txt','-c','copy','trailer_silent.mp4']);if($('music').value==='spicy'){progress(92,'Creating original spicy background beat…');const musicWav=makeSpicyBeat(Math.max(1,seg*n));await f.writeFile('music.wav',musicWav);progress(95,'Mixing music with trailer audio…');if($('voice').value==='yes'&&sourceHasAudio){await trackedExec(f,['-i','trailer_silent.mp4','-i','music.wav','-filter_complex','[0:a]volume=0.72[voice];[1:a]volume=0.38[music];[voice][music]amix=inputs=2:duration=first:dropout_transition=2[a]','-map','0:v:0','-map','[a]','-c:v','copy','-c:a','aac','-b:a','128k','-shortest','trailer.mp4'])}else{await trackedExec(f,['-i','trailer_silent.mp4','-i','music.wav','-map','0:v:0','-map','1:a:0','-c:v','copy','-c:a','aac','-shortest','trailer.mp4'])}}else if($('voice').value==='no'){await trackedExec(f,['-i','trailer_silent.mp4','-an','-c:v','copy','trailer.mp4'])}else{await trackedExec(f,['-i','trailer_silent.mp4','-c','copy','trailer.mp4'])}if($('makeCaptions').checked){const capFile=await createCaptions(f,'trailer.mp4',inputName+'_trailer.mp4',Math.min(60,duration));await addFfmpegDownload(f,capFile,inputName+'_trailer_with_captions.mp4','video/mp4')}else await addFfmpegDownload(f,'trailer.mp4',inputName+'_trailer.mp4','video/mp4')}else if(mode==='clipping'&&$('makeCaptions').checked){for(let i=0;i<files.length;i++){progress(82+(i/files.length)*15,'Adding captions to clip '+(i+1)+' of '+files.length);const capFile=await createCaptions(f,files[i],inputName+'_clip_'+(i+1)+'.mp4',Math.min(seg,duration-starts[i]));await addFfmpegDownload(f,capFile,inputName+'_clip_'+(i+1)+'_with_captions.mp4','video/mp4')}}
-overallProgress=100;$('bar').style.width='100%';$('progressLabel').textContent='100% · Complete';if(mode==='trailer')$('status').textContent='Your 1-minute trailer is ready. It starts with the video's opening and uses distinct, non-overlapping scenes in chronological order. '+($('music').value==='spicy'?'Original spicy beat added. ':'No background music selected. ')+($('voice').value==='yes'?(sourceHasAudio?'Original video voice retained and mixed under the music.':'This video has no detected original audio.'):'Original video voice removed.');}
-catch(e){$('status').textContent='Could not finish: '+(e&&e.message?e.message:String(e));$('progressLabel').textContent=Math.floor(overallProgress)+'% · Stopped — '+(e?.message||'Error')}finally{working=false;$('start').disabled=false}}
+async function run(){
+ if(working)return;
+ working=true;
+ $('start').disabled=true;
+ $('output').innerHTML='';
+ overallProgress=0;
+ $('bar').style.width='0%';
+ $('progress').style.display='block';
+ $('progressLabel').textContent='0% · Starting…';
+ let inputName='source',inputFile='input.mp4';
+ try{
+  const src=await getInput();
+  inputName=safeName(src.name.replace(/\.[^.]+$/,''));
+  inputFile='input'+((src.name.match(/\.[a-z0-9]{2,5}$/i)||[])[0]||'.mp4');
+  const f=await engine();
+  progress(8,'Preparing your video…');
+  await f.writeFile(inputFile,src.data);
+  ffmpegLog='';
+  await trackedExec(f,['-i',inputFile]);
+  const m=ffmpegLog.match(/Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)/);
+  let duration=m?Number(m[1])*3600+Number(m[2])*60+Number(m[3]):0;
+  const sourceHasAudio=/Audio:/i.test(ffmpegLog);
+  if(!duration)duration=await new Promise(resolve=>{
+   const v=document.createElement('video');v.preload='metadata';
+   v.onloadedmetadata=()=>{const d=v.duration;URL.revokeObjectURL(v.src);resolve(Number.isFinite(d)?d:0)};
+   v.onerror=()=>resolve(0);v.src=URL.createObjectURL(new Blob([src.data]));
+  });
+  if(!duration)throw Error('Could not read the video duration. Try an MP4, MOV or WebM file.');
+  if(mode==='gif'){
+   const sec=Math.min(Number($('duration').value),duration),start=Math.max(0,(duration-sec)/2);
+   progress(15,'Creating your GIF…');
+   await trackedExec(f,['-ss',String(start),'-t',String(sec),'-i',inputFile,'-vf','fps=12,scale=480:-1:flags=lanczos,split[a][b];[a]palettegen=stats_mode=diff[p];[b][p]paletteuse=dither=bayer','-loop','0','output.gif']);
+   await addFfmpegDownload(f,'output.gif',inputName+'.gif','image/gif');
+  }else{
+   const isTrailer=mode==='trailer';
+   const n=isTrailer?6:Number($('count').value);
+   const length=isTrailer?10:Number($('clipLength').value);
+   const seg=isTrailer?Math.min(10,duration/6):Math.min(length,Math.max(1,duration/n));
+   const span=Math.max(0,duration-seg);
+   let starts=Array.from({length:n},(_,i)=>Math.max(0,Math.min(span,span*(i/Math.max(1,n-1)))));
+   if(isTrailer){
+    progress(9,'Finding distinct scene changes and keeping the opening context…');
+    ffmpegLog='';
+    await trackedExec(f,['-i',inputFile,'-vf','select=gt(scene\\,0.20),showinfo','-an','-f','null','-']);
+    const cuts=[...new Set([...ffmpegLog.matchAll(/pts_time:([0-9.]+)/g)].map(x=>Number(x[1])).filter(t=>t>1&&t<duration-seg).sort((x,y)=>x-y))];
+    const candidates=[0,...cuts];
+    starts=[0];
+    for(let slot=1;slot<n;slot++){
+     const target=span*(slot/(n-1));
+     const min=starts[starts.length-1]+seg;
+     const max=span-(n-1-slot)*seg;
+     const eligible=candidates.filter(t=>t>=min&&t<=max);
+     const pool=eligible.length?eligible:[target];
+     const chosen=pool.reduce((best,t)=>Math.abs(t-target)<Math.abs(best-target)?t:best,pool[0]);
+     starts.push(Math.max(min,Math.min(max,chosen)));
+    }
+    starts=[...new Set(starts)].sort((x,y)=>x-y);
+   }
+   const files=[];
+   for(let i=0;i<n;i++){
+    const out='scene_'+i+'.mp4';
+    progress(12+(i/n)*68,(isTrailer?'Building trailer scene ':'Creating clip ')+(i+1)+' of '+n+'…');
+    const fmt=$('format')?.value||'16:9';
+    const vf=isTrailer
+     ?(fmt==='9:16'?'scale=720:1280:force_original_aspect_ratio=decrease,pad=720:1280:(ow-iw)/2:(oh-ih)/2'
+      :fmt==='1:1'?'scale=720:720:force_original_aspect_ratio=decrease,pad=720:720:(ow-iw)/2:(oh-ih)/2'
+      :'scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2')
+     :'scale=1280:-2:force_original_aspect_ratio=decrease';
+    await trackedExec(f,['-ss',String(starts[i]),'-t',String(seg),'-i',inputFile,'-vf',vf,'-c:v','libx264','-preset','ultrafast','-crf','28','-c:a','aac','-b:a','96k','-movflags','+faststart',out]);
+    files.push(out);
+    if(!isTrailer&&!$('makeCaptions').checked)await addFfmpegDownload(f,out,inputName+'_clip_'+(i+1)+'.mp4','video/mp4');
+   }
+   if(isTrailer){
+    await f.writeFile('list.txt',new TextEncoder().encode(files.map(x=>"file '"+x+"'").join('\n')));
+    await trackedExec(f,['-f','concat','-safe','0','-i','list.txt','-c','copy','trailer_silent.mp4']);
+    if($('music').value==='spicy'){
+     progress(82,'Creating original spicy background beat…');
+     await f.writeFile('music.wav',makeSpicyBeat(Math.max(1,seg*n)));
+     if($('voice').value==='yes'&&sourceHasAudio){
+      await trackedExec(f,['-i','trailer_silent.mp4','-i','music.wav','-filter_complex','[0:a]volume=0.72[voice];[1:a]volume=0.38[music];[voice][music]amix=inputs=2:duration=first:dropout_transition=2[a]','-map','0:v:0','-map','[a]','-c:v','copy','-c:a','aac','-b:a','128k','-shortest','trailer.mp4']);
+     }else{
+      await trackedExec(f,['-i','trailer_silent.mp4','-i','music.wav','-map','0:v:0','-map','1:a:0','-c:v','copy','-c:a','aac','-shortest','trailer.mp4']);
+     }
+    }else if($('voice').value==='no'){
+     await trackedExec(f,['-i','trailer_silent.mp4','-an','-c:v','copy','trailer.mp4']);
+    }else{
+     await trackedExec(f,['-i','trailer_silent.mp4','-c','copy','trailer.mp4']);
+    }
+    if($('makeCaptions').checked){
+     const capFile=await createCaptions(f,'trailer.mp4',inputName+'_trailer.mp4',Math.min(60,duration));
+     await addFfmpegDownload(f,capFile,inputName+'_trailer_with_captions.mp4','video/mp4');
+    }else{
+     await addFfmpegDownload(f,'trailer.mp4',inputName+'_trailer.mp4','video/mp4');
+    }
+   }else if($('makeCaptions').checked){
+    for(let i=0;i<files.length;i++){
+     progress(82+(i/files.length)*15,'Adding captions to clip '+(i+1)+' of '+files.length);
+     const capFile=await createCaptions(f,files[i],inputName+'_clip_'+(i+1)+'.mp4',Math.min(seg,duration-starts[i]));
+     await addFfmpegDownload(f,capFile,inputName+'_clip_'+(i+1)+'_with_captions.mp4','video/mp4');
+    }
+   }
+  }
+  overallProgress=100;
+  $('bar').style.width='100%';
+  $('progressLabel').textContent='100% · Complete';
+  if(mode==='trailer')$('status').textContent='Your automatic trailer is ready. It starts at the beginning and uses distinct, non-overlapping scenes in chronological order. '+($('music').value==='spicy'?'Original spicy beat added. ':'No background music selected. ')+($('voice').value==='yes'?(sourceHasAudio?'Original video voice retained and mixed under the music.':'This video has no detected original audio.'):'Original video voice removed.');
+ }catch(e){
+  $('status').textContent='Could not finish: '+(e&&e.message?e.message:String(e));
+  $('progressLabel').textContent=Math.floor(overallProgress)+'% · Stopped — '+(e?.message||'Error');
+ }finally{
+  working=false;
+  $('start').disabled=false;
+ }
+}
 $('start').addEventListener('click',run);renderSettings();
 </script></body></html>
