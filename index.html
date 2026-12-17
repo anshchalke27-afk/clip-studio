@@ -55,7 +55,7 @@ const settings={
  trailer:{title:'Trailer Maker',desc:'Automatically create a 1-minute trailer. Starts with the opening, then builds through distinct later scenes.',fields:[['Video format','format',['9:16','16:9','1:1']],['Original video voice','voice',[['yes','Yes — keep original voice'],['no','No — remove original voice']]],['Background music','music',[['spicy','Cinematic fantasy score'],['none','No background music']]]]},
  gif:{title:'Video to GIF',desc:'Convert a short section of your video into a looping GIF.',fields:[['GIF duration','duration',[['3','3 seconds'],['5','5 seconds'],['10','10 seconds']]]]}
 };
-function renderSettings(){const d=settings[mode];$('heading').textContent=d.title;$('description').textContent=d.desc;$('settings').innerHTML=d.fields.map(([label,id,vals])=>'<label class="field">'+label+'<select id="'+id+'">'+vals.map(v=>Array.isArray(v)?'<option value="'+v[0]+'">'+v[1]+'</option>':'<option>'+v+'</option>').join('')+'</select></label>').join('');$('start').textContent=mode==='clipping'?'Create clips':mode==='trailer'?'Create trailer':'Create GIF';$('output').innerHTML='';$('status').textContent=mode==='trailer'?'Trailer is automatic: it starts at the beginning, then uses distinct later scenes in chronological order.':'Choose a video to begin.'}
+function renderSettings(){const d=settings[mode];$('heading').textContent=d.title;$('description').textContent=d.desc;$('settings').innerHTML=d.fields.map(([label,id,vals])=>'<label class="field">'+label+'<select id="'+id+'">'+vals.map(v=>Array.isArray(v)?'<option value="'+v[0]+'">'+v[1]+'</option>':'<option>'+v+'</option>').join('')+'</select></label>').join('');$('start').textContent=mode==='clipping'?'Create clips':mode==='trailer'?'Create trailer':'Create GIF';$('output').innerHTML='';$('status').textContent=mode==='trailer'?'Trailer selection scans the video. The first 15 seconds are skipped unless scene and speech activity qualify the opening.':'Choose a video to begin.'}
 document.querySelectorAll('.mode').forEach(b=>b.addEventListener('click',()=>{if(working)return;mode=b.dataset.mode;document.querySelectorAll('.mode').forEach(x=>x.classList.toggle('active',x===b));renderSettings()}));
 document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{source=b.dataset.source;document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x===b));$('fileSource').classList.toggle('hidden',source!=='file');$('urlSource').classList.toggle('hidden',source!=='url')}));
 function progress(p,msg){overallProgress=Math.max(overallProgress,Math.min(99,Math.max(0,p)));$('progress').style.display='block';$('bar').style.width=overallProgress+'%';$('progressLabel').textContent=Math.floor(overallProgress)+'% · '+(msg||'Working…')}
@@ -156,17 +156,21 @@ async function run(){
     cuts=[...new Set([...ffmpegLog.matchAll(/pts_time:([0-9.]+)/g)].map(x=>Number(x[1])).filter(t=>t>1&&t<duration-2).sort((x,y)=>x-y))];
     const dialogueStarts=sourceHasAudio?[...new Set([...ffmpegLog.matchAll(/silence_end:\s*([0-9.]+)/g)].map(x=>Number(x[1])).filter(t=>t>0.5&&t<duration-2).sort((x,y)=>x-y))]:[];
     const candidates=[...new Set([0,...cuts,...dialogueStarts])].sort((a,b)=>a-b);
-    starts=[0];
+    const openingCuts=cuts.filter(t=>t>0.5&&t<=15);
+    const openingDialogue=dialogueStarts.filter(t=>t>0.5&&t<=15);
+    const openingQualifies=openingCuts.length>=2||(openingCuts.length>=1&&openingDialogue.length>=1);
+    const firstLater=candidates.find(t=>t>=15&&t<=span);
+    // Never use the opening by default. Keep it only when the first 15 seconds contain
+    // multiple scene changes, or both a scene change and detected speech activity.
+    starts=[openingQualifies?0:(firstLater??Math.min(15,span))];
     for(let slot=1;slot<n;slot++){
-     const earlyPhase=slot<=3;
-     const target=earlyPhase?span*(0.025+slot*0.025):span*(0.10+((slot-3)/Math.max(1,n-4))*0.90);
+     const target=span*(0.12+((slot-1)/Math.max(1,n-2))*0.88);
      const min=starts[starts.length-1]+trailerDurations[slot-1];
      const remaining=trailerDurations.slice(slot).reduce((a,b)=>a+b,0);
      const max=Math.max(min,duration-remaining);
-     const eligible=candidates.filter(t=>t>=min&&t<=max&&(earlyPhase?t<=duration*0.28:true));
-     const dialogueEligible=dialogueStarts.filter(t=>t>=min&&t<=max&&(earlyPhase?t<=duration*0.28:true));
-     const preferred=earlyPhase&&dialogueEligible.length?dialogueEligible:eligible;
-     const pool=preferred.length?preferred:(eligible.length?eligible:[target]);
+     const eligible=candidates.filter(t=>t>=min&&t<=max);
+     const dialogueEligible=dialogueStarts.filter(t=>t>=min&&t<=max);
+     const pool=dialogueEligible.length?dialogueEligible:(eligible.length?eligible:[target]);
      const chosen=pool.reduce((best,t)=>Math.abs(t-target)<Math.abs(best-target)?t:best,pool[0]);
      starts.push(Math.max(min,Math.min(max,chosen)));
     }
@@ -273,7 +277,7 @@ async function run(){
   progress(99,'Finalising your export…');overallProgress=100;
   $('bar').style.width='100%';
   $('progressLabel').textContent='100% · Complete';
-  if(mode==='trailer')$('status').textContent='Your automatic trailer is ready with 15 varied short shots, starting at the opening and moving chronologically through the video. '+($('music').value==='spicy'?'Original spicy beat added. ':'No background music selected. ')+($('voice').value==='yes'?(sourceHasAudio?'Original video voice retained and mixed under the music.':'This video has no detected original audio.'):'Original video voice removed.');
+  if(mode==='trailer')$('status').textContent='Your automatic trailer is ready with 15 selected short shots. The opening was included only if its scene and speech activity passed the opening check; otherwise the trailer starts later in the video. '+($('music').value==='spicy'?'Original spicy beat added. ':'No background music selected. ')+($('voice').value==='yes'?(sourceHasAudio?'Original video voice retained and mixed under the music.':'This video has no detected original audio.'):'Original video voice removed.');
  }catch(e){
   $('status').textContent='Could not finish: '+(e&&e.message?e.message:String(e));
   $('progressLabel').textContent=Math.floor(overallProgress)+'% · Stopped — '+(e?.message||'Error');
