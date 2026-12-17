@@ -197,7 +197,7 @@ async function run(){
       ffmpeg=null;loaded=false;
       await new Promise(resolve=>setTimeout(resolve,250));
       f=await engine();
-      await trackedWrite(f,inputFile,sourceBytes.slice());
+      await trackedWrite(f,inputFile,sourceBytes);
       await trackedExec(f,clipArgs);
      }
      let finalFile=out;
@@ -216,7 +216,7 @@ async function run(){
       ffmpeg=null;loaded=false;
       await new Promise(resolve=>setTimeout(resolve,150));
       f=await engine();
-      await trackedWrite(f,inputFile,sourceBytes.slice());
+      await trackedWrite(f,inputFile,sourceBytes);
      }
     }
    }
