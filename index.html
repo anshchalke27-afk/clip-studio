@@ -112,9 +112,9 @@ async function run(){
   inputFile='input'+((src.name.match(/\.[a-z0-9]{2,5}$/i)||[])[0]||'.mp4');
   progress(3,'Loading the video engine…');
   let f=await engine();
-  const sourceBytes=src.data.slice();
+  const sourceBytes=src.data;
   progress(8,'Preparing your video…');
-  await trackedWrite(f,inputFile,sourceBytes.slice());
+  await trackedWrite(f,inputFile,sourceBytes);
   ffmpegLog='';
   progress(12,'Checking video duration and audio…');
   await trackedExec(f,['-i',inputFile]);
