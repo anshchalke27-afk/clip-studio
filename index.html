@@ -193,7 +193,7 @@ async function run(){
      const clipName=inputName+'_clip_'+(i+1);
      const clipStart=starts[i];
      progress(18+(i/n)*76,'Creating clip '+(i+1)+' of '+n+'…');
-     const vf='scale=480:-2:force_original_aspect_ratio=decrease';
+     const vf='scale=480:-2:force_original_aspect_ratio=decrease:force_divisible_by=2';
      const clipArgs=['-y','-ss',String(clipStart),'-t',String(seg),'-i',inputFile,'-map','0:v:0','-map','0:a?','-vf',vf,'-c:v','libx264','-preset','ultrafast','-crf','32','-pix_fmt','yuv420p','-threads','1','-filter_threads','1','-c:a','aac','-b:a','64k','-movflags','+faststart',out];
      try{await trackedExec(f,clipArgs)}catch(firstError){
       const message=String(firstError?.message||firstError);
