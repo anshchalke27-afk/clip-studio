@@ -113,7 +113,7 @@ async function run(){
   progress(3,'Loading the video engine…');
   const f=await engine();
   progress(8,'Preparing your video…');
-  await f.writeFile(inputFile,src.data);
+  await f.writeFile(inputFile,src.data);\n  src.data=null;
   ffmpegLog='';
   progress(12,'Checking video duration and audio…');
   await trackedExec(f,['-i',inputFile]);
@@ -165,7 +165,7 @@ async function run(){
     starts=[...new Set(starts)].sort((x,y)=>x-y);
    }
    const files=[];
-   for(let i=0;i<n;i++){
+   if(isTrailer){
     const out='scene_'+i+'.mp4';
     progress(24+(i/n)*39,(isTrailer?'Editing short trailer shot ':'Creating clip ')+(i+1)+' of '+n+'…');
     const fmt=$('format')?.value||'16:9';
@@ -178,6 +178,27 @@ async function run(){
     await trackedExec(f,['-ss',String(starts[i]),'-t',String(shotLength),'-i',inputFile,'-vf',vf,'-c:v','libx264','-preset','ultrafast','-crf','28','-c:a','aac','-b:a','96k','-movflags','+faststart',out]);
     files.push(out);
     if(!isTrailer&&!$('makeCaptions').checked)await addFfmpegDownload(f,out,inputName+'_clip_'+(i+1)+'.mp4','video/mp4');
+
+   }else{
+    for(let i=0;i<n;i++){
+     const out='scene_'+i+'.mp4';
+     const clipName=inputName+'_clip_'+(i+1);
+     const clipStart=starts[i];
+     progress(18+(i/n)*76,'Creating clip '+(i+1)+' of '+n+'…');
+     const vf='scale=720:-2:force_original_aspect_ratio=decrease';
+     await trackedExec(f,['-ss',String(clipStart),'-t',String(seg),'-i',inputFile,'-vf',vf,'-c:v','libx264','-preset','ultrafast','-crf','30','-c:a','aac','-b:a','80k','-movflags','+faststart',out]);
+     let finalFile=out;
+     if($('makeCaptions').checked){
+      progress(20+(i/n)*76,'Adding captions to clip '+(i+1)+' of '+n+'…');
+      finalFile=await createCaptions(f,out,clipName+'.mp4',Math.min(seg,duration-clipStart));
+     }
+     await addFfmpegDownload(f,finalFile,clipName+($('makeCaptions').checked?'_with_captions':'')+'.mp4','video/mp4');
+     for(const temp of [out,finalFile,'captions.srt',...Array.from({length:Math.ceil(seg/20)},(_,k)=>'audio_'+k+'.raw')]){
+      if(temp && temp!==inputFile){try{await f.deleteFile(temp)}catch{}}
+     }
+     $('status').textContent='Clip '+(i+1)+' of '+n+' is ready. Its download button is available above; continuing with the next clip…';
+     if(i<n-1)await new Promise(resolve=>setTimeout(resolve,80));
+    }
    }
    if(isTrailer){
     progress(65,'Joining the selected shots into one trailer…');
@@ -201,12 +222,6 @@ async function run(){
      await addFfmpegDownload(f,capFile,inputName+'_trailer_with_captions.mp4','video/mp4');
     }else{
      await addFfmpegDownload(f,'trailer.mp4',inputName+'_trailer.mp4','video/mp4');
-    }
-   }else if($('makeCaptions').checked){
-    for(let i=0;i<files.length;i++){
-     progress(75+(i/files.length)*12,'Adding captions to clip '+(i+1)+' of '+files.length);
-     const capFile=await createCaptions(f,files[i],inputName+'_clip_'+(i+1)+'.mp4',Math.min(seg,duration-starts[i]));
-     await addFfmpegDownload(f,capFile,inputName+'_clip_'+(i+1)+'_with_captions.mp4','video/mp4');
     }
    }
   }
