@@ -135,7 +135,7 @@ async function run(){
    const isTrailer=mode==='trailer';
    const n=isTrailer?15:Number($('count').value);
    const length=isTrailer?4:Number($('clipLength').value);
-   const shotPattern=[2,6,3,5,4,2,6,3,5,4,2,6,3,5,4];
+   const shotPattern=[4,4,3,5,2,6,3,5,4,2,6,3,5,4,4];
    const trailerDurations=shotPattern.map(x=>x*Math.min(1,duration/60));
    const seg=isTrailer?4:Math.min(length,Math.max(1,duration/n));
    const span=Math.max(0,duration-seg);
@@ -151,7 +151,7 @@ async function run(){
      const target=span*(slot/(n-1));
      const min=starts[starts.length-1]+trailerDurations[slot-1];
      const remaining=trailerDurations.slice(slot).reduce((a,b)=>a+b,0);
-     const max=Math.max(min,duration-remaining-trailerDurations[slot]);
+     const max=Math.max(min,duration-remaining);
      const eligible=candidates.filter(t=>t>=min&&t<=max);
      const pool=eligible.length?eligible:[target];
      const chosen=pool.reduce((best,t)=>Math.abs(t-target)<Math.abs(best-target)?t:best,pool[0]);
